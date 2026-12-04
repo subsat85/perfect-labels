@@ -108,8 +108,9 @@ ol{padding-inline-start:20px;margin:8px 0;font-size:15px}
       <label class="f">الطول (mm)<input id="H" type="number" step="0.5" min="10" max="200"></label>
       <label class="f">إزاحة أفقية (mm)<input id="OX" type="number" step="0.5" min="-10" max="10"></label>
       <label class="f">إزاحة عمودية (mm)<input id="OY" type="number" step="0.5" min="-10" max="10"></label>
+      <label class="f wide">تدوير عند الطباعة<select id="ROT"><option value="0">بدون تدوير</option><option value="90">90° مع عقارب الساعة</option><option value="270">90° عكس عقارب الساعة</option></select></label>
     </div>
-    <p class="note">الإزاحة لتصحيح مكان الطباعة إذا طلعت مايلة عن الستيكر.</p>
+    <p class="note">إذا الطباعة طلعت بالعرض وماخدة أكثر من ستيكر، جرّب التدوير. الإزاحة لتصحيح مكان الطباعة إذا طلعت مايلة عن الستيكر.</p>
 
     <h2 style="margin-top:18px">القوالب المحفوظة</h2>
     <div class="row">
@@ -124,7 +125,7 @@ ol{padding-inline-start:20px;margin:8px 0;font-size:15px}
         <li>نزّل Driver الطابعة من موقع Xprinter وثبّته، وتأكد إنها ظاهرة بـ Printers.</li>
         <li>Printing Preferences ← Page Setup ← New: اعمل مقاس <b>50 × 30 mm</b> (أو مقاسك)، والـ Gap حوالي 2 mm.</li>
         <li>اضغط <b>طباعة</b> هون، واختار Xprinter من نافذة Chrome.</li>
-        <li>More settings: Margins = <b>None</b>، Scale = <b>100</b>، وشيل علامة Headers and footers.</li>
+        <li>More settings: Paper size = مقاس الليبل، Margins = <b>None</b>، Scale = <b>100</b>، وشيل علامة <b>Headers and footers</b> (هي اللي بتطبع الرابط و 1/1).</li>
         <li>إذا الطباعة نازلة لتحت أو لجنب، عدّل الإزاحة من فوق.</li>
       </ol>
       <p class="note">إذا كل ليبل بطلع على ستيكرين: شغّل Calibration بالطابعة (اضغط FEED مطولاً وهي شغالة حسب الموديل) وتأكد إن مقاس الورق بالـ Driver نفس مقاس الليبل.</p>
@@ -241,7 +242,8 @@ function renderEditor() {
   $('editor').innerHTML = h;
 }
 
-function renderSettings() { ['W', 'H', 'OX', 'OY'].forEach(k => $(k).value = S[k]); }
+function renderSettings() { ['W', 'H', 'OX', 'OY'].forEach(k => $(k).value = S[k]); $('ROT').value = String(S.ROT || 0); }
+$('ROT').addEventListener('change', ev => { S.ROT = +ev.target.value; save(); });
 
 function renderTpls() {
   let t = []; try { t = JSON.parse(localStorage.getItem(TKEY)) || [] } catch (e) {}
@@ -321,11 +323,13 @@ $('tpls').onclick = ev => {
 // print
 $('printBtn').onclick = async () => {
   const n = Math.min(999, Math.max(1, parseInt($('copies').value) || 1));
-  $('pageSize').textContent = `@page{size:${S.W}mm ${S.H}mm;margin:0}
+  const r = S.ROT || 0, PW = r ? S.H : S.W, PH = r ? S.W : S.H;
+  const tf = r === 90 ? `translate(${S.H}mm,0) rotate(90deg) ` : r === 270 ? `translate(0,${S.W}mm) rotate(-90deg) ` : '';
+  $('pageSize').textContent = `@page{size:${PW}mm ${PH}mm;margin:0}
     @media print{html,body{margin:0;padding:0}
-    .sheet{width:${S.W}mm;height:${S.H}mm;overflow:hidden;position:relative;page-break-after:always;break-after:page}
+    .sheet{width:${PW}mm;height:${PH}mm;overflow:hidden;position:relative;page-break-after:always;break-after:page}
     .sheet:last-child{page-break-after:auto;break-after:auto}
-    .sheet .lbl{position:absolute;box-shadow:none;transform:translate(${S.OX}mm,${S.OY}mm)}}`;
+    .sheet .lbl{position:absolute;box-shadow:none;transform-origin:0 0;transform:${tf}translate(${S.OX}mm,${S.OY}mm)}}`;
   const pa = $('printArea'); pa.replaceChildren();
   for (let i = 0; i < n; i++) { const s = document.createElement('div'); s.className = 'sheet'; s.appendChild(buildLabel(i, false)); pa.appendChild(s); }
   try { await document.fonts.ready } catch (e) {}
