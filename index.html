@@ -151,13 +151,15 @@ const starter = () => ({
   W: 50, H: 30, OX: 0, OY: 0,
   els: [
     {id: uid(), type: 'text', name: 'اسم المحل', value: 'PERFECT', x: 2, y: 1.5, w: 46, h: 5.5, size: 11, bold: true, align: 'center', serial: false},
-    {id: uid(), type: 'barcode', name: 'Barcode', value: '10000001', x: 4, y: 8, w: 42, h: 12, format: 'CODE128', showText: true, serial: true},
+    {id: uid(), type: 'barcode', name: 'Barcode', value: '10000001', x: 4, y: 8, w: 42, h: 12, format: 'CODE128', showText: true, serial: false},
     {id: uid(), type: 'text', name: 'السعر', value: '25 JD', x: 2, y: 22, w: 46, h: 6, size: 12, bold: true, align: 'center', serial: false}
   ]
 });
 
 let S; try { S = JSON.parse(localStorage.getItem(KEY)) } catch (e) {}
 if (!S || !Array.isArray(S.els)) S = starter();
+const serialOff = () => S.els.forEach(e => e.serial = false);
+serialOff(); // serial always starts off
 let sel = S.els[0]?.id || null, scale = 3;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch (e) { $('hint').textContent = 'ما قدرت أحفظ: الصورة كبيرة، جرّب صورة أصغر'; } };
 
@@ -267,7 +269,7 @@ const all = () => { renderPreview(); renderChips(); renderEditor(); renderSettin
 // add elements
 const add = o => { const e = Object.assign({id: uid(), x: 2, y: 2, w: 30, h: 6, size: 10, bold: false, align: 'center', serial: false}, o); S.els.push(e); sel = e.id; all(); };
 $('addText').onclick = () => add({type: 'text', name: 'نص', value: 'نص جديد'});
-$('addNum').onclick = () => add({type: 'text', name: 'رقم', value: '0001', serial: true});
+$('addNum').onclick = () => add({type: 'text', name: 'رقم', value: '0001', serial: false});
 // images: downscale, and make a black/white copy for the thermal head
 const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 async function bwOf(src, thr) {
@@ -296,13 +298,18 @@ $('imgFile').addEventListener('change', async ev => {
     else { const w = Math.min(20, S.W - 4), h = Math.min(S.H - 4, Math.round(w * ratio * 2) / 2 || 10); add({type: 'image', name: f.name.replace(/\.[^.]+$/, ''), value: '', src, bwSrc, bw: true, thr, w, h}); }
   } catch (err) { $('hint').textContent = 'ما قدرت أفتح الصورة'; }
 });
-$('addBc').onclick = () => add({type: 'barcode', name: 'Barcode', value: '10000001', w: 40, h: 12, format: 'CODE128', showText: true, serial: true});
+$('addBc').onclick = () => add({type: 'barcode', name: 'Barcode', value: '10000001', w: 40, h: 12, format: 'CODE128', showText: true, serial: false});
 
 $('chips').onclick = ev => { const b = ev.target.closest('[data-id]'); if (b) { sel = b.dataset.id; all(); } };
 
 $('editor').addEventListener('input', ev => {
   const k = ev.target.dataset.k, e = S.els.find(x => x.id === sel); if (!k || !e) return;
   const t = ev.target;
+  if (k === 'serial' && t.checked) {
+    const a = valAt(Object.assign({}, e, {serial: true}), 0), b = valAt(Object.assign({}, e, {serial: true}), 1);
+    if (!/\d$/.test(String(e.value))) { alert('الخيار التسلسلي بحتاج القيمة تنتهي برقم.'); t.checked = false; return; }
+    if (!confirm(`تفعيل التسلسلي؟\n\nكل نسخة رح تاخذ رقم جديد: ${a}، ${b}، ...\nتأكد إن هاي الأرقام مش مستخدمة قبل.`)) { t.checked = false; return; }
+  }
   e[k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? (parseFloat(t.value) || 0) : t.value;
   renderPreview(); renderChips(); save();
   if (k === 'serial' || k === 'format') renderEditor();
@@ -356,7 +363,7 @@ $('saveTpl').onclick = () => {
 };
 $('tpls').onclick = ev => {
   const t = renderTpls(), l = ev.target.dataset.load, rm = ev.target.dataset.rm;
-  if (l != null) { S = JSON.parse(JSON.stringify(t[l].data)); sel = S.els[0]?.id || null; all(); }
+  if (l != null) { S = JSON.parse(JSON.stringify(t[l].data)); serialOff(); sel = S.els[0]?.id || null; all(); }
   if (rm != null) { t.splice(rm, 1); try { localStorage.setItem(TKEY, JSON.stringify(t)) } catch (e) {} renderTpls(); }
 };
 
