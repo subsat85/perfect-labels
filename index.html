@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>طباعة ليبلات Perfect</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: shop-floor tool, calm and exact
+   IDEA: the printer itself — black lid, white body, blue power LED; the label is a real sticker
+   PICTURE: the live label, big, on a dark "printer lid" stage
+   COLOUR and TYPE: charcoal stage, white sticker, LED blue accent; Cairo
+   LAYOUT: label stage on top, controls below in two columns, stack on phone */
+:root{color-scheme:light dark;--bg:light-dark(#eef0f3,#0f1114);--card:light-dark(#fff,#1a1d22);--ink:light-dark(#15171a,#eceef1);--mut:light-dark(#5d636c,#9aa1ab);--line:light-dark(#d9dde3,#2c3138);--lid:#1b1d20;--led:#2f6bff;--bad:#d63a3a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Cairo,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#printArea{display:none}
+@media print{body{background:#fff}body>*:not(#printArea){display:none!important}#printArea{display:block}}
+</style>
+<style id="pageSize"></style>
+</head>
+<body>
+
+<style>
+.top{background:var(--lid);color:#f3f4f6;padding:20px max(4vw,16px) 28px}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;max-width:1240px;margin:0 auto 18px}
+.hd h1{margin:0;font-size:clamp(24px,4vw,34px);line-height:1.1;font-weight:800}
+.hd small{display:block;color:#a7adb6;font-size:14px;font-weight:600}
+.led{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--led);box-shadow:0 0 12px var(--led);margin-inline-start:8px;vertical-align:middle}
+.stage{max-width:1240px;margin:0 auto;display:grid;place-items:center;min-height:260px;padding:26px 10px;border-radius:14px;background:linear-gradient(#24272b,#17191c);box-shadow:inset 0 2px 0 #34383e,inset 0 -10px 30px #0006}
+.wrap{position:relative}
+.lbl{position:absolute;top:0;left:0;background:#fff;color:#000;overflow:hidden;transform-origin:0 0;direction:ltr;box-shadow:0 1px 0 #fff,0 14px 30px #000a}
+.el{position:absolute;display:flex;align-items:center;overflow:hidden;white-space:nowrap;line-height:1.05;font-family:Cairo,Arial,sans-serif}
+.el svg{display:block;width:100%;shape-rendering:crispEdges}
+.bc{flex-direction:column;align-items:stretch;justify-content:center}
+.bc .t{text-align:center;font-size:7pt;line-height:1;font-weight:600;margin-top:.3mm}
+.bad{color:var(--bad);font-size:7pt;white-space:normal}
+.stage .el{cursor:grab;outline:1px dashed #0000}
+.stage .el:hover{outline-color:#2f6bff66}
+.stage .el.sel{outline:1px solid var(--led);background:#2f6bff10}
+.hnd{position:absolute;right:-1.2mm;bottom:-1.2mm;width:2.4mm;height:2.4mm;background:var(--led);border-radius:50%;cursor:nwse-resize;display:none}
+.sel .hnd{display:block}
+.hint{color:#a7adb6;font-size:13px;text-align:center;margin:10px 0 0}
+.pbtn{background:var(--led);color:#fff;border:0;border-radius:10px;padding:10px 22px;font-weight:800;font-size:17px;min-height:46px;cursor:pointer}
+.pbtn:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #2f6bff88;outline-offset:2px}
+.copies{display:flex;align-items:center;gap:8px;background:#ffffff12;border-radius:10px;padding:4px 10px}
+.copies input{width:76px;background:#0000;border:0;color:#fff;font-weight:800;font-size:18px;text-align:center}
+.act{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+</style>
+<section class="top">
+  <div class="hd">
+    <div><h1>طباعة الليبلات<span class="led"></span></h1><small>Xprinter · اسحب العناصر على الليبل، وعدّل من تحت</small></div>
+    <div class="act">
+      <label class="copies">عدد النسخ <input id="copies" type="number" min="1" max="999" value="1"></label>
+      <button class="pbtn" id="printBtn">طباعة</button>
+    </div>
+  </div>
+  <div class="stage" id="stage"><div class="wrap" id="wrap"></div></div>
+  <p class="hint" id="hint"></p>
+</section>
+
+<style>
+.main{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px}
+@media(max-width:800px){.main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h2{margin:0 0 12px;font-size:19px;font-weight:800}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;min-height:44px;cursor:pointer;font-weight:600}
+.btn.pri{background:var(--led);border-color:var(--led);color:#fff}
+.btn.del{color:var(--bad)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:none;cursor:pointer;font-size:14px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:38px}
+.chip.on{background:var(--led);border-color:var(--led);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.f{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mut);font-weight:600}
+.f.wide{grid-column:1/-1}
+.f input,.f select{font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 10px;min-height:44px;width:100%}
+.ck{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);font-weight:600;min-height:44px}
+.ck input{width:20px;height:20px;accent-color:var(--led)}
+.empty{color:var(--mut);font-size:15px;padding:10px 0}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center}
+ol{padding-inline-start:20px;margin:8px 0;font-size:15px}
+.tpl{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0}
+.tpl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note{font-size:13px;color:var(--mut)}
+</style>
+<main class="main">
+  <section class="card">
+    <h2>عناصر الليبل</h2>
+    <div class="row">
+      <button class="btn pri" id="addText">+ نص</button>
+      <button class="btn pri" id="addNum">+ رقم</button>
+      <button class="btn pri" id="addBc">+ Barcode</button>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div id="editor"></div>
+  </section>
+
+  <section class="card">
+    <h2>إعدادات الليبل</h2>
+    <div class="grid">
+      <label class="f">العرض (mm)<input id="W" type="number" step="0.5" min="10" max="110"></label>
+      <label class="f">الطول (mm)<input id="H" type="number" step="0.5" min="10" max="200"></label>
+      <label class="f">إزاحة أفقية (mm)<input id="OX" type="number" step="0.5" min="-10" max="10"></label>
+      <label class="f">إزاحة عمودية (mm)<input id="OY" type="number" step="0.5" min="-10" max="10"></label>
+    </div>
+    <p class="note">الإزاحة لتصحيح مكان الطباعة إذا طلعت مايلة عن الستيكر.</p>
+
+    <h2 style="margin-top:18px">القوالب المحفوظة</h2>
+    <div class="row">
+      <input id="tplName" class="f" style="flex:1;font-size:16px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;min-height:44px;background:var(--bg);color:var(--ink)" placeholder="اسم القالب، مثلاً: باركود + سعر">
+      <button class="btn" id="saveTpl">حفظ</button>
+    </div>
+    <div id="tpls"></div>
+
+    <details>
+      <summary>إعداد الطابعة أول مرة (Windows)</summary>
+      <ol>
+        <li>نزّل Driver الطابعة من موقع Xprinter وثبّته، وتأكد إنها ظاهرة بـ Printers.</li>
+        <li>Printing Preferences ← Page Setup ← New: اعمل مقاس <b>50 × 30 mm</b> (أو مقاسك)، والـ Gap حوالي 2 mm.</li>
+        <li>اضغط <b>طباعة</b> هون، واختار Xprinter من نافذة Chrome.</li>
+        <li>More settings: Margins = <b>None</b>، Scale = <b>100</b>، وشيل علامة Headers and footers.</li>
+        <li>إذا الطباعة نازلة لتحت أو لجنب، عدّل الإزاحة من فوق.</li>
+      </ol>
+      <p class="note">إذا كل ليبل بطلع على ستيكرين: شغّل Calibration بالطابعة (اضغط FEED مطولاً وهي شغالة حسب الموديل) وتأكد إن مقاس الورق بالـ Driver نفس مقاس الليبل.</p>
+    </details>
+  </section>
+</main>
+
+<div id="printArea"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+<script>
+{
+const MM = 96/25.4; // css px per mm
+const KEY = 'perfect-labels-v1', TKEY = 'perfect-labels-tpls';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Math.random().toString(36).slice(2, 9);
+
+const starter = () => ({
+  W: 50, H: 30, OX: 0, OY: 0,
+  els: [
+    {id: uid(), type: 'text', name: 'اسم المحل', value: 'PERFECT', x: 2, y: 1.5, w: 46, h: 5.5, size: 11, bold: true, align: 'center', serial: false},
+    {id: uid(), type: 'barcode', name: 'Barcode', value: '10000001', x: 4, y: 8, w: 42, h: 12, format: 'CODE128', showText: true, serial: true},
+    {id: uid(), type: 'text', name: 'السعر', value: '25 JD', x: 2, y: 22, w: 46, h: 6, size: 12, bold: true, align: 'center', serial: false}
+  ]
+});
+
+let S; try { S = JSON.parse(localStorage.getItem(KEY)) } catch (e) {}
+if (!S || !Array.isArray(S.els)) S = starter();
+let sel = S.els[0]?.id || null, scale = 3;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch (e) {} };
+
+// value for copy number i (serial: increments trailing digits, keeps zero padding)
+function valAt(e, i) {
+  if (!e.serial || !i) return e.value;
+  const m = String(e.value).match(/^(.*?)(\d+)$/);
+  if (!m) return e.value;
+  return m[1] + (BigInt(m[2]) + BigInt(i)).toString().padStart(m[2].length, '0');
+}
+
+function buildEl(e, i, live) {
+  const d = document.createElement('div');
+  d.className = 'el' + (e.type === 'barcode' ? ' bc' : '') + (live && e.id === sel ? ' sel' : '');
+  d.dataset.id = e.id;
+  Object.assign(d.style, {left: e.x + 'mm', top: e.y + 'mm', width: e.w + 'mm', height: e.h + 'mm'});
+  const v = valAt(e, i);
+  if (e.type === 'barcode') {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    try {
+      if (!window.JsBarcode) throw 0;
+      JsBarcode(svg, v, {format: e.format, displayValue: false, margin: 0, width: 2, height: 100});
+      svg.setAttribute('preserveAspectRatio', 'none');
+      svg.style.height = e.showText ? `calc(${e.h}mm - 3mm)` : e.h + 'mm';
+      d.appendChild(svg);
+      if (e.showText) { const t = document.createElement('div'); t.className = 't'; t.textContent = v; d.appendChild(t); }
+    } catch (err) {
+      d.innerHTML = '<span class="bad">' + (window.JsBarcode ? 'قيمة غير صالحة لـ ' + esc(e.format) : 'افتح التطبيق مع إنترنت لتحميل الـ Barcode') + '</span>';
+    }
+  } else {
+    d.style.fontSize = e.size + 'pt';
+    d.style.fontWeight = e.bold ? 800 : 500;
+    d.style.justifyContent = {start: 'flex-start', center: 'center', end: 'flex-end'}[e.align] || 'center';
+    const s = document.createElement('span'); s.dir = 'auto'; s.textContent = v; d.appendChild(s);
+  }
+  if (live) { const h = document.createElement('i'); h.className = 'hnd'; d.appendChild(h); }
+  return d;
+}
+
+function buildLabel(i, live) {
+  const l = document.createElement('div');
+  l.className = 'lbl';
+  l.style.width = S.W + 'mm'; l.style.height = S.H + 'mm';
+  S.els.forEach(e => l.appendChild(buildEl(e, i, live)));
+  return l;
+}
+
+function renderPreview() {
+  const st = $('stage'), wrap = $('wrap');
+  const avail = st.clientWidth - 40;
+  scale = Math.max(1, Math.min(5, avail / (S.W * MM), 300 / (S.H * MM)));
+  wrap.style.width = S.W * MM * scale + 'px'; wrap.style.height = S.H * MM * scale + 'px';
+  const l = buildLabel(0, true);
+  l.style.transform = `scale(${scale})`;
+  wrap.replaceChildren(l);
+  const n = Math.max(1, +$('copies').value || 1);
+  const ser = S.els.some(e => e.serial);
+  $('hint').textContent = `⁦${S.W} × ${S.H} mm⁩` + (ser && n > 1 ? ` · الأرقام التسلسلية من ${firstSerial(0)} إلى ${firstSerial(n - 1)}` : '');
+}
+const firstSerial = i => { const e = S.els.find(x => x.serial); return e ? valAt(e, i) : ''; };
+
+function renderChips() {
+  $('chips').innerHTML = S.els.map(e =>
+    `<button class="chip${e.id === sel ? ' on' : ''}" data-id="${e.id}">${e.type === 'barcode' ? '▮▮ ' : ''}${esc(e.name || e.value)}</button>`).join('');
+}
+
+function renderEditor() {
+  const e = S.els.find(x => x.id === sel);
+  if (!e) { $('editor').innerHTML = '<p class="empty">ما في عناصر. أضف نص أو رقم أو Barcode من فوق.</p>'; return; }
+  const num = (k, lab, step = 0.5) => `<label class="f">${lab}<input type="number" step="${step}" data-k="${k}" value="${e[k]}"></label>`;
+  let h = `<div class="grid">
+    <label class="f wide">${e.type === 'barcode' ? 'قيمة الـ Barcode' : 'النص'}<input data-k="value" value="${esc(e.value)}" ${e.type !== 'text' ? 'inputmode="numeric" dir="ltr"' : 'dir="auto"'}></label>
+    <label class="f wide">اسم العنصر (للتمييز فقط)<input data-k="name" value="${esc(e.name || '')}"></label>
+    ${num('x', 'X (mm)')}${num('y', 'Y (mm)')}${num('w', 'العرض (mm)')}${num('h', 'الطول (mm)')}`;
+  if (e.type === 'barcode') {
+    h += `<label class="f">النوع<select data-k="format">${['CODE128', 'EAN13', 'EAN8', 'CODE39', 'UPC'].map(f => `<option${f === e.format ? ' selected' : ''}>${f}</option>`).join('')}</select></label>
+      <label class="ck wide"><input type="checkbox" data-k="showText"${e.showText ? ' checked' : ''}> اكتب الرقم تحت الـ Barcode</label>`;
+  } else {
+    h += `${num('size', 'حجم الخط (pt)', 1)}
+      <label class="f">المحاذاة<select data-k="align">${[['start', 'يسار'], ['center', 'وسط'], ['end', 'يمين']].map(([v, t]) => `<option value="${v}"${v === e.align ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label class="ck"><input type="checkbox" data-k="bold"${e.bold ? ' checked' : ''}> Bold</label>`;
+  }
+  h += `<label class="ck wide"><input type="checkbox" data-k="serial"${e.serial ? ' checked' : ''}> تسلسلي: يزيد 1 مع كل نسخة</label></div>
+    <div class="row" style="margin-top:14px"><button class="btn" id="dup">تكرار</button><button class="btn del" id="del">حذف</button></div>`;
+  $('editor').innerHTML = h;
+}
+
+function renderSettings() { ['W', 'H', 'OX', 'OY'].forEach(k => $(k).value = S[k]); }
+
+function renderTpls() {
+  let t = []; try { t = JSON.parse(localStorage.getItem(TKEY)) || [] } catch (e) {}
+  $('tpls').innerHTML = t.length ? t.map((x, i) => `<div class="tpl"><span>${esc(x.name)} · ${x.data.W}×${x.data.H}</span><span><button class="btn" data-load="${i}">فتح</button> <button class="btn del" data-rm="${i}">حذف</button></span></div>`).join('')
+    : '<p class="empty">ما في قوالب محفوظة لسا.</p>';
+  return t;
+}
+
+const all = () => { renderPreview(); renderChips(); renderEditor(); renderSettings(); save(); };
+
+// add elements
+const add = o => { const e = Object.assign({id: uid(), x: 2, y: 2, w: 30, h: 6, size: 10, bold: false, align: 'center', serial: false}, o); S.els.push(e); sel = e.id; all(); };
+$('addText').onclick = () => add({type: 'text', name: 'نص', value: 'نص جديد'});
+$('addNum').onclick = () => add({type: 'text', name: 'رقم', value: '0001', serial: true});
+$('addBc').onclick = () => add({type: 'barcode', name: 'Barcode', value: '10000001', w: 40, h: 12, format: 'CODE128', showText: true, serial: true});
+
+$('chips').onclick = ev => { const b = ev.target.closest('[data-id]'); if (b) { sel = b.dataset.id; all(); } };
+
+$('editor').addEventListener('input', ev => {
+  const k = ev.target.dataset.k, e = S.els.find(x => x.id === sel); if (!k || !e) return;
+  const t = ev.target;
+  e[k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? (parseFloat(t.value) || 0) : t.value;
+  renderPreview(); renderChips(); save();
+  if (k === 'serial' || k === 'format') renderEditor();
+});
+$('editor').addEventListener('click', ev => {
+  if (ev.target.id === 'del') { S.els = S.els.filter(x => x.id !== sel); sel = S.els[0]?.id || null; all(); }
+  if (ev.target.id === 'dup') { const e = S.els.find(x => x.id === sel); add(Object.assign({}, e, {id: uid(), x: e.x + 1, y: e.y + 1})); }
+});
+
+['W', 'H', 'OX', 'OY'].forEach(k => $(k).addEventListener('input', ev => { const v = parseFloat(ev.target.value); if (!isNaN(v)) { S[k] = v; renderPreview(); save(); } }));
+$('copies').addEventListener('input', renderPreview);
+
+// drag + resize on the preview
+let drag = null;
+$('wrap').addEventListener('pointerdown', ev => {
+  const d = ev.target.closest('.el'); if (!d) return;
+  const e = S.els.find(x => x.id === d.dataset.id);
+  if (sel !== e.id) { sel = e.id; renderPreview(); renderChips(); renderEditor(); }
+  const node = $('wrap').querySelector(`.el[data-id="${e.id}"]`);
+  drag = {e, node, sx: ev.clientX, sy: ev.clientY, x: e.x, y: e.y, w: e.w, h: e.h, rs: ev.target.classList.contains('hnd')};
+  $('wrap').setPointerCapture(ev.pointerId); ev.preventDefault();
+});
+$('wrap').addEventListener('pointermove', ev => {
+  if (!drag) return;
+  const r = v => Math.round(v * 2) / 2, k = MM * scale;
+  const dx = (ev.clientX - drag.sx) / k, dy = (ev.clientY - drag.sy) / k, e = drag.e;
+  if (drag.rs) { e.w = Math.max(2, r(drag.w + dx)); e.h = Math.max(2, r(drag.h + dy)); drag.node.style.width = e.w + 'mm'; drag.node.style.height = e.h + 'mm'; }
+  else { e.x = r(Math.min(S.W - 1, Math.max(-e.w + 1, drag.x + dx))); e.y = r(Math.min(S.H - 1, Math.max(-e.h + 1, drag.y + dy))); drag.node.style.left = e.x + 'mm'; drag.node.style.top = e.y + 'mm'; }
+});
+const endDrag = () => { if (drag) { drag = null; renderPreview(); renderEditor(); save(); } };
+$('wrap').addEventListener('pointerup', endDrag);
+$('wrap').addEventListener('pointercancel', endDrag);
+
+// arrow keys nudge the selected element
+document.addEventListener('keydown', ev => {
+  if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  const e = S.els.find(x => x.id === sel); if (!e) return;
+  const m = {ArrowLeft: [-.5, 0], ArrowRight: [.5, 0], ArrowUp: [0, -.5], ArrowDown: [0, .5]}[ev.key]; if (!m) return;
+  ev.preventDefault(); e.x += m[0]; e.y += m[1]; renderPreview(); renderEditor(); save();
+});
+
+// templates
+$('saveTpl').onclick = () => {
+  const name = $('tplName').value.trim() || `${S.W}×${S.H}`;
+  const t = renderTpls().filter(x => x.name !== name);
+  t.push({name, data: JSON.parse(JSON.stringify(S))});
+  try { localStorage.setItem(TKEY, JSON.stringify(t)) } catch (e) {}
+  $('tplName').value = ''; renderTpls();
+};
+$('tpls').onclick = ev => {
+  const t = renderTpls(), l = ev.target.dataset.load, rm = ev.target.dataset.rm;
+  if (l != null) { S = JSON.parse(JSON.stringify(t[l].data)); sel = S.els[0]?.id || null; all(); }
+  if (rm != null) { t.splice(rm, 1); try { localStorage.setItem(TKEY, JSON.stringify(t)) } catch (e) {} renderTpls(); }
+};
+
+// print
+$('printBtn').onclick = async () => {
+  const n = Math.min(999, Math.max(1, parseInt($('copies').value) || 1));
+  $('pageSize').textContent = `@page{size:${S.W}mm ${S.H}mm;margin:0}
+    @media print{html,body{margin:0;padding:0}
+    .sheet{width:${S.W}mm;height:${S.H}mm;overflow:hidden;position:relative;page-break-after:always;break-after:page}
+    .sheet:last-child{page-break-after:auto;break-after:auto}
+    .sheet .lbl{position:absolute;box-shadow:none;transform:translate(${S.OX}mm,${S.OY}mm)}}`;
+  const pa = $('printArea'); pa.replaceChildren();
+  for (let i = 0; i < n; i++) { const s = document.createElement('div'); s.className = 'sheet'; s.appendChild(buildLabel(i, false)); pa.appendChild(s); }
+  try { await document.fonts.ready } catch (e) {}
+  window.print();
+};
+
+new ResizeObserver(() => renderPreview()).observe($('stage'));
+renderTpls(); all();
+}
+</script>
+</body>
+</html>
