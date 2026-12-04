@@ -39,6 +39,7 @@ button,input,select{font:inherit;color:inherit}
 .bc{flex-direction:column;align-items:stretch;justify-content:center}
 .bc .t{text-align:center;font-size:7pt;line-height:1;font-weight:600;margin-top:.3mm}
 .bad{color:var(--bad);font-size:7pt;white-space:normal}
+.el img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
 .stage .el{cursor:grab;outline:1px dashed #0000}
 .stage .el:hover{outline-color:#2f6bff66}
 .stage .el.sel{outline:1px solid var(--led);background:#2f6bff10}
@@ -77,7 +78,7 @@ button,input,select{font:inherit;color:inherit}
 .chip.on{background:var(--led);border-color:var(--led);color:#fff}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
 .f{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mut);font-weight:600}
-.f.wide{grid-column:1/-1}
+.wide{grid-column:1/-1}
 .f input,.f select{font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 10px;min-height:44px;width:100%}
 .ck{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);font-weight:600;min-height:44px}
 .ck input{width:20px;height:20px;accent-color:var(--led)}
@@ -96,6 +97,8 @@ ol{padding-inline-start:20px;margin:8px 0;font-size:15px}
       <button class="btn pri" id="addText">+ نص</button>
       <button class="btn pri" id="addNum">+ رقم</button>
       <button class="btn pri" id="addBc">+ Barcode</button>
+      <button class="btn pri" id="addImg">+ صورة</button>
+      <input type="file" id="imgFile" accept="image/png,image/jpeg,image/webp" hidden>
     </div>
     <div class="chips" id="chips"></div>
     <div id="editor"></div>
@@ -156,7 +159,7 @@ const starter = () => ({
 let S; try { S = JSON.parse(localStorage.getItem(KEY)) } catch (e) {}
 if (!S || !Array.isArray(S.els)) S = starter();
 let sel = S.els[0]?.id || null, scale = 3;
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch (e) {} };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch (e) { $('hint').textContent = 'ما قدرت أحفظ: الصورة كبيرة، جرّب صورة أصغر'; } };
 
 // value for copy number i (serial: increments trailing digits, keeps zero padding)
 function valAt(e, i) {
@@ -172,7 +175,10 @@ function buildEl(e, i, live) {
   d.dataset.id = e.id;
   Object.assign(d.style, {left: e.x + 'mm', top: e.y + 'mm', width: e.w + 'mm', height: e.h + 'mm'});
   const v = valAt(e, i);
-  if (e.type === 'barcode') {
+  if (e.type === 'image') {
+    const im = document.createElement('img'); im.alt = ''; im.src = e.bw ? e.bwSrc : e.src; d.appendChild(im);
+    d.style.justifyContent = 'center';
+  } else if (e.type === 'barcode') {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     try {
       if (!window.JsBarcode) throw 0;
@@ -218,7 +224,7 @@ const firstSerial = i => { const e = S.els.find(x => x.serial); return e ? valAt
 
 function renderChips() {
   $('chips').innerHTML = S.els.map(e =>
-    `<button class="chip${e.id === sel ? ' on' : ''}" data-id="${e.id}">${e.type === 'barcode' ? '▮▮ ' : ''}${esc(e.name || e.value)}</button>`).join('');
+    `<button class="chip${e.id === sel ? ' on' : ''}" data-id="${e.id}">${e.type === 'barcode' ? '▮▮ ' : ''}${esc(e.name || e.value || 'صورة')}</button>`).join('');
 }
 
 function renderEditor() {
@@ -226,10 +232,13 @@ function renderEditor() {
   if (!e) { $('editor').innerHTML = '<p class="empty">ما في عناصر. أضف نص أو رقم أو Barcode من فوق.</p>'; return; }
   const num = (k, lab, step = 0.5) => `<label class="f">${lab}<input type="number" step="${step}" data-k="${k}" value="${e[k]}"></label>`;
   let h = `<div class="grid">
-    <label class="f wide">${e.type === 'barcode' ? 'قيمة الـ Barcode' : 'النص'}<input data-k="value" value="${esc(e.value)}" ${e.type !== 'text' ? 'inputmode="numeric" dir="ltr"' : 'dir="auto"'}></label>
+    ${e.type === 'image' ? `<div class="f wide"><button class="btn" id="chgImg">تغيير الصورة</button></div>` : `<label class="f wide">${e.type === 'barcode' ? 'قيمة الـ Barcode' : 'النص'}<input data-k="value" value="${esc(e.value)}" ${e.type !== 'text' ? 'inputmode="numeric" dir="ltr"' : 'dir="auto"'}></label>`}
     <label class="f wide">اسم العنصر (للتمييز فقط)<input data-k="name" value="${esc(e.name || '')}"></label>
     ${num('x', 'X (mm)')}${num('y', 'Y (mm)')}${num('w', 'العرض (mm)')}${num('h', 'الطول (mm)')}`;
-  if (e.type === 'barcode') {
+  if (e.type === 'image') {
+    h += `<label class="ck wide"><input type="checkbox" data-k="bw"${e.bw ? ' checked' : ''}> أبيض وأسود (أوضح على الطابعة الحرارية)</label>
+      <label class="f wide">درجة الأسود<input type="range" min="40" max="230" step="5" data-k="thr" value="${e.thr || 150}"></label>`;
+  } else if (e.type === 'barcode') {
     h += `<label class="f">النوع<select data-k="format">${['CODE128', 'EAN13', 'EAN8', 'CODE39', 'UPC'].map(f => `<option${f === e.format ? ' selected' : ''}>${f}</option>`).join('')}</select></label>
       <label class="ck wide"><input type="checkbox" data-k="showText"${e.showText ? ' checked' : ''}> اكتب الرقم تحت الـ Barcode</label>`;
   } else {
@@ -237,7 +246,8 @@ function renderEditor() {
       <label class="f">المحاذاة<select data-k="align">${[['start', 'يسار'], ['center', 'وسط'], ['end', 'يمين']].map(([v, t]) => `<option value="${v}"${v === e.align ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
       <label class="ck"><input type="checkbox" data-k="bold"${e.bold ? ' checked' : ''}> Bold</label>`;
   }
-  h += `<label class="ck wide"><input type="checkbox" data-k="serial"${e.serial ? ' checked' : ''}> تسلسلي: يزيد 1 مع كل نسخة</label></div>
+  if (e.type !== 'image') h += `<label class="ck wide"><input type="checkbox" data-k="serial"${e.serial ? ' checked' : ''}> تسلسلي: يزيد 1 مع كل نسخة</label>`;
+  h += `</div>
     <div class="row" style="margin-top:14px"><button class="btn" id="dup">تكرار</button><button class="btn del" id="del">حذف</button></div>`;
   $('editor').innerHTML = h;
 }
@@ -258,6 +268,34 @@ const all = () => { renderPreview(); renderChips(); renderEditor(); renderSettin
 const add = o => { const e = Object.assign({id: uid(), x: 2, y: 2, w: 30, h: 6, size: 10, bold: false, align: 'center', serial: false}, o); S.els.push(e); sel = e.id; all(); };
 $('addText').onclick = () => add({type: 'text', name: 'نص', value: 'نص جديد'});
 $('addNum').onclick = () => add({type: 'text', name: 'رقم', value: '0001', serial: true});
+// images: downscale, and make a black/white copy for the thermal head
+const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+async function bwOf(src, thr) {
+  const i = await loadImg(src), c = document.createElement('canvas');
+  c.width = i.naturalWidth; c.height = i.naturalHeight;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
+  for (let k = 0; k < a.length; k += 4) { const v = (a[k] * .299 + a[k + 1] * .587 + a[k + 2] * .114) < thr ? 0 : 255; a[k] = a[k + 1] = a[k + 2] = v; a[k + 3] = 255; }
+  x.putImageData(d, 0, 0); return c.toDataURL('image/png');
+}
+async function readImg(file) {
+  const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
+  const i = await loadImg(url), m = 500, k = Math.min(1, m / Math.max(i.naturalWidth, i.naturalHeight));
+  const c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k);
+  c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+  return {src: c.toDataURL('image/png'), ratio: c.height / c.width};
+}
+let imgTarget = null, thrT = 0;
+$('addImg').onclick = () => { imgTarget = null; $('imgFile').click(); };
+$('imgFile').addEventListener('change', async ev => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+  try {
+    const {src, ratio} = await readImg(f);
+    const thr = imgTarget?.thr || 150, bwSrc = await bwOf(src, thr);
+    if (imgTarget) { Object.assign(imgTarget, {src, bwSrc}); all(); }
+    else { const w = Math.min(20, S.W - 4), h = Math.min(S.H - 4, Math.round(w * ratio * 2) / 2 || 10); add({type: 'image', name: f.name.replace(/\.[^.]+$/, ''), value: '', src, bwSrc, bw: true, thr, w, h}); }
+  } catch (err) { $('hint').textContent = 'ما قدرت أفتح الصورة'; }
+});
 $('addBc').onclick = () => add({type: 'barcode', name: 'Barcode', value: '10000001', w: 40, h: 12, format: 'CODE128', showText: true, serial: true});
 
 $('chips').onclick = ev => { const b = ev.target.closest('[data-id]'); if (b) { sel = b.dataset.id; all(); } };
@@ -268,8 +306,10 @@ $('editor').addEventListener('input', ev => {
   e[k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? (parseFloat(t.value) || 0) : t.value;
   renderPreview(); renderChips(); save();
   if (k === 'serial' || k === 'format') renderEditor();
+  if (k === 'thr' && e.type === 'image') { clearTimeout(thrT); thrT = setTimeout(async () => { e.bwSrc = await bwOf(e.src, e.thr); renderPreview(); save(); }, 150); }
 });
 $('editor').addEventListener('click', ev => {
+  if (ev.target.id === 'chgImg') { imgTarget = S.els.find(x => x.id === sel); $('imgFile').click(); return; }
   if (ev.target.id === 'del') { S.els = S.els.filter(x => x.id !== sel); sel = S.els[0]?.id || null; all(); }
   if (ev.target.id === 'dup') { const e = S.els.find(x => x.id === sel); add(Object.assign({}, e, {id: uid(), x: e.x + 1, y: e.y + 1})); }
 });
